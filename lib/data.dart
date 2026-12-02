@@ -138,6 +138,10 @@ class AppDb {
   Future<int> insertTag(int profileId, String name, Color c) async => (await _db)
     .insert('tags', {'profile_id': profileId, 'name': name, 'color': c.toARGB32()});
 
+  Future<void> updateTag(int id, String name, Color c) async => (await _db).update(
+    'tags', {'name': name, 'color': c.toARGB32()},
+    where: 'id = ?', whereArgs: [id]);
+
   Future<void> deleteTag(int id) async =>
     (await _db).delete('tags', where: 'id = ?', whereArgs: [id]);
 
@@ -316,6 +320,35 @@ class AppState extends ChangeNotifier {
     return r;
   }
 
+  // ---- summary card helpers
+
+  bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+  double spentOn(DateTime day) =>
+    txns.where((t) => _sameDay(t.date, day)).fold(0.0, (a, t) => a + t.amount);
+
+  int countOn(DateTime day) => txns.where((t) => _sameDay(t.date, day)).length;
+
+  int monthCount(DateTime m) => txns.where((t) => _in(t, m)).length;
+
+  /// % change of this month's spend so far vs the same days of last month.
+  /// Returns null when last month has nothing to compare with.
+  double? vsLastMonth(DateTime now) {
+    final today = _dateOnly(now);
+    final prevMonth = DateTime(today.year, today.month - 1);
+    final prevLen = DateUtils.getDaysInMonth(prevMonth.year, prevMonth.month);
+    final cutoff = today.day < prevLen ? today.day : prevLen;
+    final prev = txns
+      .where((t) => _in(t, prevMonth) && t.date.day <= cutoff)
+      .fold(0.0, (a, t) => a + t.amount);
+    if (prev <= 0) return null;
+    final cur = txns
+      .where((t) => _in(t, today) && !t.date.isAfter(today))
+      .fold(0.0, (a, t) => a + t.amount);
+    return (cur - prev) / prev * 100;
+  }
+
   Map<Tag, double> spendByTag(DateTime m) {
     final r = <Tag, double>{};
     for (final t in txns.where((t) => _in(t, m))) {
@@ -329,6 +362,14 @@ class AppState extends ChangeNotifier {
     final id = await _db.insertTag(profileId, name, c);
     await load();
     return id;
+  }
+
+  /// Number of transactions (in the selected profile) that use this tag.
+  int txnCountForTag(int tagId) => txns.where((t) => t.tagId == tagId).length;
+
+  Future<void> updateTag(int id, String name, Color c) async {
+    await _db.updateTag(id, name, c);
+    await load();
   }
 
   Future<void> deleteTag(int id) async {

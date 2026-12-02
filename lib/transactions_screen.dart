@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'common.dart';
 import 'data.dart';
 import 'settings_screen.dart';
+import 'summary_card.dart';
 import 'tags_screen.dart';
 
 DateTime _today() {
@@ -242,54 +243,32 @@ class TransactionsScreen extends StatelessWidget {
           context, MaterialPageRoute(builder: (_) => const AddTransactionScreen())),
         child: const Icon(Icons.add),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-            decoration: cardBox(28),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(s.fmt(s.monthTotal(today)),
-                                  style: const TextStyle(
-                                    fontSize: 32, fontWeight: FontWeight.w700, color: kRed)),
-                    ),
-                    const SizedBox(height: 4),
-                    Text('Spent in ${DateFormat('MMMM').format(today)}',
-                         style: const TextStyle(
-                           fontSize: 15, fontWeight: FontWeight.w500, color: kMuted)),
-                  ]),
-                ),
-                const SizedBox(width: 16),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(s.fmt(s.dailyAverage(today)),
-                       style: const TextStyle(
-                         fontSize: 20, fontWeight: FontWeight.w700, color: kAccent)),
-                  const SizedBox(height: 4),
-                  Text('Daily avg · ${today.day} days',
-                       style: const TextStyle(
-                         fontSize: 13, fontWeight: FontWeight.w500, color: kMuted)),
-                ]),
-              ],
-            ),
+      body: Column(children: [
+        // Pinned: stays in place while the list below scrolls.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: SummaryCard(
+            onAdd: () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => const AddTransactionScreen())),
           ),
-          if (keys.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 64),
-            child: Center(
-              child: Text('No transactions yet.\nTap + to add one.',
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 96),
+            children: [
+              if (keys.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 64),
+                child: Center(
+                  child: Text('No transactions yet.\nTap + to add one.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: kMuted, fontSize: 16))),
+              ),
+              for (final d in keys) ..._day(context, s, d, days[d]!, today),
+            ],
           ),
-          for (final d in keys) ..._day(context, s, d, days[d]!, today),
-        ],
-      ),
+        ),
+      ]),
     );
   }
 

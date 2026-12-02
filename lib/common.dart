@@ -10,6 +10,9 @@ const kMuted = Color(0xFF5F5B55);
 const kRed = Color(0xFFD32F2F);
 const kTrack = Color(0xFFE7E3DB);
 
+/// Text/icon colour with at least 4.5:1 contrast on [c]: white on dark colours, ink on light ones.
+Color onColor(Color c) => 1.05 / (c.computeLuminance() + 0.05) >= 4.5 ? Colors.white : kInk;
+
 ThemeData appTheme() => ThemeData(
   useMaterial3: true,
   colorScheme: ColorScheme.fromSeed(seedColor: kAccent, primary: kAccent),
@@ -152,7 +155,7 @@ class TagChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = tag.color.computeLuminance() > 0.5 ? kInk : Colors.white;
+    final fg = onColor(tag.color);
     final chip = Container(
       height: height,
       padding: EdgeInsets.only(left: height * .45, right: onDelete == null ? height * .45 : 4),
