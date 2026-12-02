@@ -6,43 +6,6 @@ import 'data.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _addProfile(BuildContext context) async {
-    final s = context.read<AppState>();
-    final ctrl = TextEditingController();
-    String? err;
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: const Text('New profile'),
-          content: TextField(
-            controller: ctrl,
-            autofocus: true,
-            maxLength: 20,
-            decoration: InputDecoration(labelText: 'Profile name', errorText: err),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            TextButton(
-              onPressed: () {
-                final n = ctrl.text.trim();
-                if (n.isEmpty) {
-                  setS(() => err = 'Enter a name');
-                } else if (s.profiles.any((p) => p.name.toLowerCase() == n.toLowerCase())) {
-                  setS(() => err = 'A profile named "$n" already exists');
-                } else {
-                  Navigator.pop(ctx, n);
-                }
-              },
-              child: const Text('Create'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (name != null) await s.addProfile(name);
-  }
-
   Future<void> _deleteProfile(BuildContext context, Profile p) async {
     final s = context.read<AppState>();
     final ok = await confirm(context, 'Delete "${p.name}"?',
@@ -65,7 +28,7 @@ class SettingsScreen extends StatelessWidget {
               const Text('Profiles',
                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               TextButton.icon(
-                onPressed: () => _addProfile(context),
+                onPressed: () => addProfileDialog(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add profile'),
                 style: TextButton.styleFrom(foregroundColor: kAccent),
@@ -121,15 +84,7 @@ class SettingsScreen extends StatelessWidget {
         child: SizedBox(
           height: 64,
           child: Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: sel ? const Color(0xFFFFF1DC) : const Color(0xFFF1EFE9),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(Icons.person, color: sel ? kAccent : kMuted),
-            ),
+            ProfileAvatar(p, size: 44),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

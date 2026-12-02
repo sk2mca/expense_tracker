@@ -12,54 +12,194 @@ DateTime _today() {
   return DateTime(n.year, n.month, n.day);
 }
 
-class _ProfileMenu extends StatelessWidget {
-  const _ProfileMenu();
+/// Top-bar profile pill: avatar + name + chevron. Opens the switcher sheet.
+class _ProfilePill extends StatelessWidget {
+  const _ProfilePill();
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    return PopupMenuButton<int>(
-      tooltip: 'Switch profile',
-      offset: const Offset(0, 48),
-      onSelected: (id) {
-        if (id == -1) {
-          Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
-        } else {
-          s.selectProfile(id);
-        }
-      },
-      itemBuilder: (_) => [
-        for (final p in s.profiles)
-        PopupMenuItem(
-          value: p.id,
-          child: Row(children: [
-            SizedBox(
-              width: 28,
-              child: p.id == s.profileId ? const Icon(Icons.check, size: 18) : null),
-            Text(p.name),
-          ]),
-        ),
-        const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: -1,
-          child: Row(children: [
-            SizedBox(width: 28, child: Icon(Icons.manage_accounts, size: 18)),
-            Text('Manage profiles'),
-          ]),
-        ),
-      ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 230, minHeight: 48),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.account_circle, size: 28),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(s.profile.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+    return Semantics(
+      button: true,
+      label: 'Profile ${s.profile.name}. Switch profile',
+      child: Material(
+        color: const Color(0x6BFFFFFF),
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            backgroundColor: Colors.white,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+            builder: (_) => _ProfileSheet(parent: context),
           ),
-          const Icon(Icons.arrow_drop_down),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 230, minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 8, 0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                ProfileAvatar(s.profile),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(s.profile.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                ),
+                const Icon(Icons.expand_more),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileSheet extends StatefulWidget {
+  const _ProfileSheet({required this.parent});
+  final BuildContext parent; // still mounted after the sheet closes
+  @override
+  State<_ProfileSheet> createState() => _ProfileSheetState();
+}
+
+class _ProfileSheetState extends State<_ProfileSheet> {
+  late final Future<Map<int, double>> _totals;
+
+  @override
+  void initState() {
+    super.initState();
+    _totals = context.read<AppState>().profileMonthTotals();
+  }
+
+  Widget _row(BuildContext ctx, AppState s, Profile p, Map<int, double>? totals) {
+    final sel = p.id == s.profileId;
+    final spend = totals == null ? '' : '${s.fmt(totals[p.id] ?? 0)} this month';
+    final sub = [if (p.isDefault) 'Default', if (spend.isNotEmpty) spend].join(' · ');
+    return Semantics(
+      button: true,
+      selected: sel,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          s.selectProfile(p.id);
+          Navigator.pop(ctx);
+        },
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: sel ? const Color(0xFFFFF4E3) : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(children: [
+            ProfileAvatar(p, size: 44),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(p.name,
+                       overflow: TextOverflow.ellipsis,
+                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  if (sub.isNotEmpty)
+                  Text(sub, style: const TextStyle(fontSize: 13, color: kMuted)),
+                ],
+              ),
+            ),
+            sel
+            ? Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(color: kAccent, shape: BoxShape.circle),
+              child: const Icon(Icons.check, size: 16, color: Colors.white),
+            )
+            : Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF8A8680), width: 2),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFCFCBC3), borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(10, 14, 10, 8),
+            child: Text('Switch profile',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          ),
+          FutureBuilder<Map<int, double>>(
+            future: _totals,
+            builder: (ctx, snap) => Column(children: [
+              for (final p in s.profiles) _row(ctx, s, p, snap.data),
+            ]),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              Navigator.pop(context);
+              addProfileDialog(widget.parent);
+            },
+            child: Container(
+              height: 64,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: kAccent, width: 2),
+                  ),
+                  child: const Icon(Icons.add, color: kAccent),
+                ),
+                const SizedBox(width: 14),
+                const Text('Add profile',
+                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kAccent)),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: kAccent,
+                side: const BorderSide(color: kAccent, width: 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.push(widget.parent,
+                               MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              },
+              child: const Text('Manage profiles'),
+            ),
+          ),
         ]),
       ),
     );
@@ -81,7 +221,8 @@ class TransactionsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const _ProfileMenu(),
+        titleSpacing: 14,
+        title: const _ProfilePill(),
         actions: [
           IconButton(
             tooltip: 'Settings',
@@ -117,12 +258,12 @@ class TransactionsScreen extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(s.fmt(s.monthTotal(today)),
                                   style: const TextStyle(
-                                    fontSize: 20, fontWeight: FontWeight.w700, color: kRed)),
+                                    fontSize: 32, fontWeight: FontWeight.w700, color: kRed)),
                     ),
                     const SizedBox(height: 4),
                     Text('Spent in ${DateFormat('MMMM').format(today)}',
                          style: const TextStyle(
-                           fontSize: 12, fontWeight: FontWeight.w500, color: kMuted)),
+                           fontSize: 15, fontWeight: FontWeight.w500, color: kMuted)),
                   ]),
                 ),
                 const SizedBox(width: 16),
@@ -133,7 +274,7 @@ class TransactionsScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text('Daily avg · ${today.day} days',
                        style: const TextStyle(
-                         fontSize: 12, fontWeight: FontWeight.w500, color: kMuted)),
+                         fontSize: 13, fontWeight: FontWeight.w500, color: kMuted)),
                 ]),
               ],
             ),

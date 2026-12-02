@@ -162,6 +162,16 @@ class AppDb {
   Future<void> deleteTxn(int id) async =>
     (await _db).delete('transactions', where: 'id = ?', whereArgs: [id]);
 
+  /// Spend per profile in [from, to) - shown in the profile switcher.
+  Future<Map<int, double>> profileTotals(DateTime from, DateTime to) async {
+    final rows = await (await _db).rawQuery(
+      'SELECT g.profile_id AS pid, SUM(t.amount) AS total FROM transactions t '
+      'JOIN tags g ON g.id = t.tag_id WHERE t.date >= ? AND t.date < ? '
+      'GROUP BY g.profile_id',
+      [_iso.format(from), _iso.format(to)]);
+    return {for (final r in rows) r['pid'] as int: (r['total'] as num).toDouble()};
+  }
+
   // ---- settings
   Future<String?> setting(String k) async {
     final r = await (await _db).query('settings', where: 'key = ?', whereArgs: [k]);
@@ -215,6 +225,12 @@ class AppState extends ChangeNotifier {
   Future<void> deleteProfile(int id) async {
     await _db.deleteProfile(id);
     await load();
+  }
+
+  /// This month's spend for every profile (profile id -> amount).
+  Future<Map<int, double>> profileMonthTotals() {
+    final n = DateTime.now();
+    return _db.profileTotals(DateTime(n.year, n.month), DateTime(n.year, n.month + 1));
   }
 
   Tag? tagById(int id) {

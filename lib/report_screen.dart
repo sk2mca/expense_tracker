@@ -6,12 +6,11 @@ import 'common.dart';
 import 'data.dart';
 
 enum ReportType {
-  monthly('Monthly report', Icons.calendar_month),
-  yearly('Yearly report', Icons.event_note);
+  monthly('Monthly'),
+  yearly('Yearly');
 
-  const ReportType(this.label, this.icon);
+  const ReportType(this.label);
   final String label;
-  final IconData icon;
 }
 
 class ReportScreen extends StatefulWidget {
@@ -54,12 +53,14 @@ class _ReportState extends State<ReportScreen> {
     final periodLabel = _yearly ? '${_m.year}' : DateFormat('MMMM y').format(_m);
 
     return Scaffold(
-      appBar: AppBar(
-        title: _TypeMenu(type: _type, onChanged: (t) => setState(() => _type = t)),
-      ),
+      appBar: AppBar(title: const Text('Report')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: _Segmented(type: _type, onChanged: (t) => setState(() => _type = t)),
+          ),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             IconButton(
               tooltip: _yearly ? 'Previous year' : 'Previous month',
@@ -179,41 +180,47 @@ class _ReportState extends State<ReportScreen> {
   );
 }
 
-/// Report-type selector: same look and behaviour as the profile selector on the Transactions page.
-class _TypeMenu extends StatelessWidget {
-  const _TypeMenu({required this.type, required this.onChanged});
+/// Monthly | Yearly toggle: both options always visible, one tap to switch.
+class _Segmented extends StatelessWidget {
+  const _Segmented({required this.type, required this.onChanged});
   final ReportType type;
   final ValueChanged<ReportType> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<ReportType>(
-      tooltip: 'Switch report type',
-      offset: const Offset(0, 48),
-      onSelected: onChanged,
-      itemBuilder: (_) => [
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: kTrack, borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
         for (final t in ReportType.values)
-        PopupMenuItem(
-          value: t,
-          child: Row(children: [
-            SizedBox(width: 28, child: t == type ? const Icon(Icons.check, size: 18) : null),
-            Text(t.label),
-          ]),
-        ),
-      ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 260, minHeight: 48),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(type.icon, size: 28),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(type.label,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+        Expanded(
+          child: Semantics(
+            button: true,
+            selected: t == type,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(t),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: t == type ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: t == type
+                  ? const [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 1))]
+                  : null,
+                ),
+                child: Text(t.label,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: t == type ? FontWeight.w700 : FontWeight.w600,
+                                color: t == type ? kInk : kMuted)),
+              ),
+            ),
           ),
-          const Icon(Icons.arrow_drop_down),
-        ]),
-      ),
+        ),
+      ]),
     );
   }
 }
